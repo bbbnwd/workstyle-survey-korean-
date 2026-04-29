@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>업무 스타일 진단</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f8f8f6;color:#1a1a1a;min-height:100vh;padding:2rem 1rem}
+.wrap{max-width:640px;margin:0 auto}
+.screen{display:none}.screen.active{display:block}
+h1{font-size:22px;font-weight:600;margin-bottom:.375rem}
+.sub{color:#666;font-size:13px;line-height:1.7;margin-bottom:1.5rem}
+label{font-size:12px;color:#666;display:block;margin-bottom:4px}
+input[type=text]{width:100%;padding:10px 14px;font-size:14px;border:1px solid #ddd;border-radius:8px;background:#fff;outline:none;font-family:inherit;transition:border .15s}
+input[type=text]:focus{border-color:#999}
+.btn{padding:10px 20px;border:1px solid #ddd;border-radius:8px;background:#fff;color:#1a1a1a;cursor:pointer;font-size:13px;font-family:inherit;transition:all .15s}
+.btn:hover{background:#f0f0ee;border-color:#bbb}
+.btn.primary{background:#1a1a1a;color:#fff;border-color:transparent}
+.btn.primary:hover{background:#333}
+.btn.sm{padding:6px 14px;font-size:12px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.card{background:#fff;border:1px solid #e8e8e5;border-radius:12px;padding:1.25rem;margin-bottom:.875rem}
+.prog-wrap{margin-bottom:1.25rem}
+.prog-top{display:flex;justify-content:space-between;margin-bottom:.375rem;font-size:12px;color:#666}
+.prog-bar{height:3px;background:#e8e8e5;border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:#1a1a1a;transition:width .3s}
+.qnum{font-size:11px;color:#999;margin-bottom:5px;font-family:monospace}
+.qtext{font-size:14px;line-height:1.6}
+.likert-row{display:flex;gap:6px;margin-top:.875rem;flex-wrap:wrap}
+.lbtn{flex:1;min-width:52px;padding:8px 4px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;text-align:center;font-size:12px;font-family:inherit;color:#888;transition:all .15s;line-height:1.3}
+.lbtn:hover{border-color:#999;color:#1a1a1a}
+.lbtn.sel{background:#1a1a1a;color:#fff;border-color:transparent}
+.sopt{display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border:1px solid #e8e8e5;border-radius:8px;margin-top:6px;cursor:pointer;background:#fff;width:100%;text-align:left;font-size:13px;color:#1a1a1a;transition:all .15s;line-height:1.5;font-family:inherit}
+.sopt:hover{background:#f8f8f6;border-color:#bbb}
+.sopt.sel{background:#1a1a1a;color:#fff;border-color:transparent}
+.sopt-l{font-weight:600;min-width:18px}
+.warn{font-size:12px;color:#cc3333;margin-top:.5rem;display:none}
+.row{display:flex;gap:8px;align-items:center;margin-top:1.25rem}
+.spacer{flex:1}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:4px;font-weight:500}
+.th{background:#e6f4ea;color:#2d6a4f}
+.tm{background:#fff3cd;color:#856404}
+.tl{background:#fde8e8;color:#9b1c1c}
+.catbar-wrap{margin-bottom:.875rem}
+.catbar-hd{display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px}
+.catbar{height:7px;background:#e8e8e5;border-radius:4px;overflow:hidden}
+.catbar-fill{height:100%;border-radius:4px}
+.icard{background:#f8f8f6;border:1px solid #e8e8e5;border-radius:10px;padding:1rem 1.25rem;margin-bottom:.75rem}
+.ptab{padding:5px 12px;border:1px solid #e8e8e5;border-radius:8px;background:#fff;cursor:pointer;font-size:12px;font-family:inherit;color:#666;margin-right:6px;margin-bottom:6px;transition:all .15s}
+.ptab.active{background:#1a1a1a;color:#fff;border-color:transparent}
+.comp-tbl{border:1px solid #e8e8e5;border-radius:12px;overflow:hidden;margin-bottom:1rem}
+.comp-hdr{display:grid;padding:10px 14px;font-size:12px;font-weight:600;gap:8px;background:#f8f8f6}
+.comp-row{display:grid;padding:10px 14px;font-size:13px;gap:8px;border-top:1px solid #e8e8e5;align-items:center}
+.banner{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:1rem;display:none;align-items:center;gap:8px}
+.banner.info{display:flex;background:#e8f0fe;color:#1a56db;border:1px solid #c3d3fd}
+.banner.ok{display:flex;background:#e6f4ea;color:#2d6a4f;border:1px solid #b7dfbe}
+.banner.err{display:flex;background:#fde8e8;color:#9b1c1c;border:1px solid #fcc}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media print{body{background:#fff;padding:0}.no-print{display:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="screen-home" class="screen active">
+  <p style="font-size:11px;color:#999;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.875rem;font-family:monospace">Work Style Diagnostic</p>
+  <h1>업무 스타일 진단</h1>
+  <p class="sub">50문항 · 약 10~15분 소요<br>1~40번: 5점 척도 &nbsp;·&nbsp; 41~50번: 상황형 4지선다</p>
+  <div style="margin-bottom:.875rem">
+    <label>팀 이름</label>
+    <input id="team-input" type="text" placeholder="예: 콘텐츠디자인팀"/>
+  </div>
+  <div style="margin-bottom:1rem">
+    <label>이름</label>
+    <input id="name-input" type="text" placeholder="홍길동"/>
+  </div>
+  <button class="btn primary" onclick="startSurvey()" style="width:100%;margin-bottom:.625rem">설문 시작하기</button>
+  <button class="btn" onclick="showDash()" style="width:100%">팀 결과 대시보드 →</button>
+  <div id="home-status" style="margin-top:.75rem;font-size:12px;color:#888"></div>
+</div>
+
+<div id="screen-survey" class="screen">
+  <div class="prog-wrap">
+    <div class="prog-top">
+      <span id="sec-title" style="font-weight:500;font-size:12px"></span>
+      <span id="sec-prog" style="font-family:monospace"></span>
+    </div>
+    <div class="prog-bar"><div id="prog-fill" class="prog-fill" style="width:0%"></div></div>
+  </div>
+  <div id="q-container"></div>
+  <div class="warn" id="sec-warn">이 섹션의 모든 문항에 답해주세요.</div>
+  <div class="row">
+    <button class="btn sm" id="btn-prev" onclick="prevSec()" style="display:none">← 이전</button>
+    <div class="spacer"></div>
+    <button class="btn sm primary" id="btn-next" onclick="nextSec()">다음 →</button>
+    <button class="btn sm primary" id="btn-submit" onclick="submitSurvey()" style="display:none">제출하기 ✓</button>
+  </div>
+</div>
+
+<div id="screen-result" class="screen">
+  <div id="res-banner" class="banner"></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.25rem">
+    <div>
+      <p style="font-size:11px;color:#999;margin-bottom:2px;font-family:monospace">진단 완료</p>
+      <h2 id="res-name" style="font-size:18px;font-weight:600"></h2>
+      <p id="res-team" style="font-size:12px;color:#888;margin-top:2px"></p>
+    </div>
+    <div style="display:flex;gap:6px" class="no-print">
+      <button class="btn sm" onclick="window.print()">PDF 저장</button>
+      <button class="btn sm" onclick="showDash()">팀 결과 →</button>
+      <button class="btn sm" onclick="showScreen('home')">홈</button>
+    </div>
+  </div>
+  <div class="card">
+    <div style="position:relative;width:100%;height:280px">
+      <canvas id="res-radar" role="img" aria-label="업무 스타일 레이더 차트"></canvas>
+    </div>
+  </div>
+  <p style="font-size:13px;font-weight:600;margin-bottom:.875rem">카테고리별 점수</p>
+  <div id="res-bars"></div>
+  <p style="font-size:13px;font-weight:600;margin:1.25rem 0 .875rem">관리 시사점</p>
+  <div id="res-interp"></div>
+</div>
+
+<div id="screen-dashboard" class="screen">
+  <div id="dash-banner" class="banner"></div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.25rem">
+    <div>
+      <p style="font-size:11px;color:#999;margin-bottom:2px;font-family:monospace">Team Overview</p>
+      <h2 style="font-size:18px;font-weight:600">팀 결과 대시보드</h2>
+    </div>
+    <div style="display:flex;gap:6px" class="no-print">
+      <button class="btn sm" onclick="exportCSV()">CSV 내보내기</button>
+      <button class="btn sm" onclick="showDash()">새로고침</button>
+      <button class="btn sm" onclick="showScreen('home')">← 홈</button>
+    </div>
+  </div>
+  <div id="dash-tabs" style="margin-bottom:1rem"></div>
+  <div class="card" id="dash-chart-wrap" style="display:none">
+    <div style="position:relative;width:100%;height:280px">
+      <canvas id="dash-radar" role="img" aria-label="팀 비교 레이더 차트"></canvas>
+    </div>
+  </div>
+  <div id="dash-comp"></div>
+  <div id="dash-del" style="margin-top:.875rem"></div>
+</div>
+
+</div>
+<script>
+const SUPA_URL='https://qciaydbcbbbkoblmssoi.supabase.co';
+const SUPA_KEY='sb_publishable_LF4106NC2k-fAJW9Jq7Khw_bdFzdDeB';
+const {createClient}=supabase;
+const db=createClient(SUPA_URL,SUPA_KEY);
+
+const SECS=[{id:1,title:'Section 1 · 업무 처리 방식'},{id:2,title:'Section 2 · 보고 / 커뮤니케이션'},{id:3,title:'Section 3 · 우선순위 판단 / 자율성'},{id:4,title:'Section 4 · 협업 / 동기 / 성장'},{id:5,title:'Section 5 · 상황별 판단'}];
+const LQ=[
+  {id:1,s:1,text:"업무를 시작하기 전에 전체 흐름을 먼저 정리하는 편이다",r:false},
+  {id:2,s:1,text:"완벽하게 준비된 후 실행하기보다, 일단 시작하고 수정하는 방식을 선호한다",r:false},
+  {id:3,s:1,text:"마감 기한보다 일찍 완료하는 경우가 많다",r:false},
+  {id:4,s:1,text:"동시에 여러 업무를 처리하는 것이 불편하지 않다",r:false},
+  {id:5,s:1,text:"업무 지시가 모호할 때, 내 방식대로 해석해서 진행하는 편이다",r:false},
+  {id:6,s:1,text:"반복적인 업무도 꼼꼼하게 처리하는 것이 어렵지 않다",r:false},
+  {id:7,s:1,text:"업무 결과물의 완성도에 높은 기준을 스스로 설정한다",r:false},
+  {id:8,s:1,text:"예상치 못한 변수가 생겨도 크게 당황하지 않고 대처한다",r:false},
+  {id:9,s:1,text:"정해진 프로세스보다 더 나은 방법을 찾으려 한다",r:false},
+  {id:10,s:1,text:"업무량이 많아질수록 집중력이 떨어진다",r:true},
+  {id:11,s:2,text:"업무 진행 중 중간 보고를 자발적으로 하는 편이다",r:false},
+  {id:12,s:2,text:"문제가 생겼을 때 해결책을 먼저 찾고 나서 보고한다",r:false},
+  {id:13,s:2,text:"구두 보고보다 문서나 메시지로 정리해서 전달하는 것을 선호한다",r:false},
+  {id:14,s:2,text:"상사나 동료의 피드백을 받았을 때 방어적으로 반응하지 않는다",r:false},
+  {id:15,s:2,text:"내 의견과 다를 때 명확하게 반대 의사를 표현하는 편이다",r:false},
+  {id:16,s:2,text:"회의에서 먼저 발언하는 경우가 많다",r:false},
+  {id:17,s:2,text:"상대방이 말하는 도중 내 의견을 정리하며 듣는 편이다",r:false},
+  {id:18,s:2,text:"업무 실수를 했을 때 즉시 인정하고 보고하는 편이다",r:false},
+  {id:19,s:2,text:"주변 사람들이 내 말을 이해하기 쉽다고 하는 편이다",r:false},
+  {id:20,s:2,text:"갈등 상황에서 감정보다 사실 중심으로 대화하려 노력한다",r:false},
+  {id:21,s:3,text:"여러 업무가 주어졌을 때 스스로 중요도를 판단해서 순서를 정한다",r:false},
+  {id:22,s:3,text:"세부 지시 없이도 업무를 혼자 진행하는 것이 불편하지 않다",r:false},
+  {id:23,s:3,text:"지시받은 일 외에 추가로 개선할 수 있는 부분을 찾아 제안한다",r:false},
+  {id:24,s:3,text:"불명확한 상황에서 판단을 내려야 할 때 불안감을 느낀다",r:true},
+  {id:25,s:3,text:"내가 맡은 업무의 최종 책임이 나에게 있다는 인식이 강하다",r:false},
+  {id:26,s:3,text:"윗선의 결정이 내 생각과 달라도 수용하고 실행할 수 있다",r:false},
+  {id:27,s:3,text:"업무 목표가 주어졌을 때 방법은 스스로 설계하는 것을 선호한다",r:false},
+  {id:28,s:3,text:"단순 실행보다 기획·설계 단계 참여를 더 원한다",r:false},
+  {id:29,s:3,text:"내 업무 영역 외의 일에도 관심을 갖고 개입하려는 편이다",r:false},
+  {id:30,s:3,text:"정해진 역할 범위 안에서 최선을 다하는 것이 가장 중요하다",r:false},
+  {id:31,s:4,text:"팀 성과보다 개인 성과에 더 집중하는 편이다",r:true},
+  {id:32,s:4,text:"동료가 어려움을 겪을 때 먼저 도움을 제안하는 경우가 많다",r:false},
+  {id:33,s:4,text:"현재 업무에서 성장하고 있다고 느낀다",r:false},
+  {id:34,s:4,text:"새로운 기술이나 툴을 배우는 것에 거부감이 없다",r:false},
+  {id:35,s:4,text:"외부 자극 없이도 스스로 공부하는 편이다",r:false},
+  {id:36,s:4,text:"내 업무가 팀 전체 목표에 어떻게 연결되는지 명확히 알고 있다",r:false},
+  {id:37,s:4,text:"단기 성과보다 장기 성장에 더 동기부여가 된다",r:false},
+  {id:38,s:4,text:"지금 하는 일이 내 커리어에 중요하다고 생각한다",r:false},
+  {id:39,s:4,text:"스트레스를 받는 상황에서도 업무 품질이 크게 떨어지지 않는다",r:false},
+  {id:40,s:4,text:"이 팀에서 내가 어떤 역할을 해야 하는지 명확하게 인식하고 있다",r:false},
+];
+const SQ=[
+  {id:41,s:5,text:'상사가 구체적인 설명 없이 "이번 달 안으로 이 부분 좀 개선해줘"라고만 했을 때 나는?',opts:[{l:"A",text:"무엇을, 어떤 기준으로 개선해야 하는지 질문 목록을 만들어 먼저 확인한다",sc:5},{l:"B",text:"내 판단으로 방향을 잡고 초안을 만들어 보고하며 확인받는다",sc:4},{l:"C",text:"평소 해오던 방식과 기준으로 진행한다",sc:2},{l:"D",text:"더 구체적인 지시가 올 때까지 기다린다",sc:1}]},
+  {id:42,s:5,text:"동시에 세 가지 급한 요청이 들어왔을 때 나는?",opts:[{l:"A",text:"중요도와 긴급도를 따져 순서를 정하고 상사에게 보고한다",sc:5},{l:"B",text:"먼저 들어온 순서대로 처리한다",sc:2},{l:"C",text:"가장 쉬운 것부터 빠르게 처리하고 어려운 것을 남긴다",sc:1},{l:"D",text:"도움을 요청하거나 일부를 위임한다",sc:4}]},
+  {id:43,s:5,text:"오류가 있는 결과물을 제출했다는 걸 뒤늦게 발견했을 때?",opts:[{l:"A",text:"즉시 보고하고 수정안을 함께 가져간다",sc:5},{l:"B",text:"조용히 수정해서 재제출한다",sc:3},{l:"C",text:"상대방이 먼저 발견할 때까지 기다린다",sc:1},{l:"D",text:"다른 방법으로 상황을 무마하려 한다",sc:2}]},
+  {id:44,s:5,text:"팀 회의에서 내 의견이 채택되지 않았을 때?",opts:[{l:"A",text:"이유를 물어보고 납득되면 수용한다",sc:5},{l:"B",text:"아쉽지만 바로 팀 결정에 따른다",sc:4},{l:"C",text:"회의 후에도 내 방식이 맞다고 생각하며 불만이 남는다",sc:2},{l:"D",text:"나중에 결과로 증명하려 한다",sc:3}]},
+  {id:45,s:5,text:"새로운 업무를 처음 맡았을 때 나는?",opts:[{l:"A",text:"관련 자료를 먼저 충분히 찾아본다",sc:4},{l:"B",text:"비슷한 경험이 있는 사람에게 먼저 물어본다",sc:4},{l:"C",text:"일단 시작하면서 문제를 해결해 나간다",sc:5},{l:"D",text:"명확한 매뉴얼이나 가이드를 요청한다",sc:2}]},
+  {id:46,s:5,text:"업무량이 감당하기 어려울 정도로 많아졌을 때?",opts:[{l:"A",text:"상사에게 상황을 보고하고 우선순위 조정을 요청한다",sc:5},{l:"B",text:"야근을 해서라도 혼자 처리한다",sc:3},{l:"C",text:"퀄리티를 낮춰서라도 기한 내 완료한다",sc:2},{l:"D",text:"동료에게 도움을 먼저 요청한다",sc:4}]},
+  {id:47,s:5,text:"기존 방식보다 더 효율적인 방법을 발견했을 때?",opts:[{l:"A",text:"문서로 정리해 팀에 제안한다",sc:5},{l:"B",text:"나만 적용하고 굳이 공유하지 않는다",sc:2},{l:"C",text:"상사 승인 후 공유한다",sc:4},{l:"D",text:"기존 방식을 바꾸는 것이 번거로워 그냥 둔다",sc:1}]},
+  {id:48,s:5,text:"동료와 업무 방식에 대해 의견 충돌이 생겼을 때?",opts:[{l:"A",text:"각자 근거를 제시하고 데이터 기반으로 결론을 낸다",sc:5},{l:"B",text:"상사에게 판단을 맡긴다",sc:3},{l:"C",text:"상대방 방식을 따른다",sc:2},{l:"D",text:"내 방식을 끝까지 주장한다",sc:3}]},
+  {id:49,s:5,text:"6개월 후 내 업무 목표를 설정하라고 하면?",opts:[{l:"A",text:"구체적인 수치와 기준을 포함해 즉시 작성할 수 있다",sc:5},{l:"B",text:"대략적인 방향은 있지만 수치화는 어렵다",sc:3},{l:"C",text:"팀 목표를 보고 맞추는 편이다",sc:2},{l:"D",text:"딱히 생각해본 적 없다",sc:1}]},
+  {id:50,s:5,text:"이 팀에서 1년 후 내가 되고 싶은 모습은?",opts:[{l:"A",text:"전문성을 인정받는 핵심 실무자",sc:4},{l:"B",text:"후배를 이끄는 리더 역할",sc:5},{l:"C",text:"다양한 업무를 경험한 제너럴리스트",sc:3},{l:"D",text:"지금과 크게 다르지 않아도 된다",sc:1}]},
+];
+const ALL=[...LQ.map(q=>({...q,type:'l'})),...SQ.map(q=>({...q,type:'s'}))];
+const CATS=[
+  {key:'autonomous',label:'자율 처리 능력',qIds:[5,22,24,41,45],col:'#6366F1'},
+  {key:'communication',label:'보고·커뮤니케이션',qIds:[11,12,13,18,43],col:'#8B5CF6'},
+  {key:'initiative',label:'기획·주도성',qIds:[23,28,47,49],col:'#EC4899'},
+  {key:'feedback',label:'갈등·피드백 수용',qIds:[14,15,44,48],col:'#F59E0B'},
+  {key:'growth',label:'성장 동기',qIds:[33,34,35,37,38,50],col:'#10B981'},
+  {key:'execution',label:'실행 패턴',qIds:[2,3,10,42,46],col:'#3B82F6'},
+];
+const INTERP={
+  autonomous:{high:{tag:'위임 가능',msg:'세부 지시 없이 독립 실행 가능. 위임 폭 넓게 설정해도 됨.'},mid:{tag:'가이드 필요',msg:'초기 방향·기준 제공 후 자율 실행 가능. 프레임 설정이 핵심.'},low:{tag:'밀착 관리',msg:'명확한 지시와 정기 체크인 필수. 모호한 과제는 분해해서 부여.'}},
+  communication:{high:{tag:'관리 비용 낮음',msg:'자발적 보고·투명한 소통. 별도 독려 없이도 정보 흐름 원활.'},mid:{tag:'구조 있으면 원활',msg:'정기 보고 채널 설계 시 소통 문제 없음. 비정기 이슈는 체크 필요.'},low:{tag:'보고 루틴 필요',msg:'정기 1:1 또는 보고 루틴 설계 필수. 문제 터지기 전 확인 습관 만들어야.'}},
+  initiative:{high:{tag:'리더 후보',msg:'기획·제안 역할 부여 가능. 실행자 역할만 주면 동기 저하 위험.'},mid:{tag:'방향 제시 후 참여',msg:'큰 방향을 주면 세부 기획 가능. 완전 자유 기획보다 범위 제시 권장.'},low:{tag:'실행 중심 배치',msg:'기획보다 실행 역할이 적합. 구조화된 과제에서 강점 발휘.'}},
+  feedback:{high:{tag:'갈등 처리 성숙',msg:'피드백 수용·의사 표현 균형적. 팀 내 완충 역할 가능.'},mid:{tag:'상황 의존적',msg:'피드백 수용 가능하나 상황에 따라 방어적 반응 있을 수 있음. 전달 방식 주의.'},low:{tag:'피드백 방식 주의',msg:'직접적 피드백보다 사실 기반 대화 방식 필요. 1:1 환경에서 전달 효과적.'}},
+  growth:{high:{tag:'자기주도 성장',msg:'별도 동기부여 없이도 성장. 학습 기회와 역할 확장에 반응 좋음.'},mid:{tag:'자극 시 활성화',msg:'명확한 성장 경로 제시 시 동기 상승. 방치하면 현상 유지 경향.'},low:{tag:'동기 설계 필요',msg:'현재 역할 안주 경향. 단기 성과 목표와 인정 구조 설계가 중요.'}},
+  execution:{high:{tag:'실행 신뢰도 높음',msg:'마감 준수·멀티태스킹 강점. 복수 과제 동시 부여 가능.'},mid:{tag:'부하 조절 필요',msg:'업무량 적정 수준 유지 시 안정적. 과부하 시 품질 저하 가능성.'},low:{tag:'과부하 리스크',msg:'집중 과제 단위로 부여 권장. 동시 멀티태스킹 환경 회피.'}},
+};
+const PCOLS=['#6366F1','#EC4899','#10B981','#F59E0B','#3B82F6','#8B5CF6'];
+
+let curName='',curTeam='',curSec=0,answers={},resChart=null,dashChart=null;
+
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('screen-'+id).classList.add('active');}
+function setBanner(id,type,msg){const el=document.getElementById(id);el.className='banner '+(type||'');el.innerHTML=type==='info'?`<div class="spin"></div><span>${msg}</span>`:`<span>${msg}</span>`;}
+function hideBanner(id){setTimeout(()=>{document.getElementById(id).className='banner';},3000);}
+
+function qScore(id,raw){
+  const q=ALL.find(q=>q.id===id);if(!q||raw==null)return null;
+  if(q.type==='l'){const s=q.r?(6-raw):raw;return(s-1)/4*100;}
+  const o=q.opts.find(o=>o.l===raw);if(!o)return null;return(o.sc-1)/4*100;
+}
+function computeCats(ans){
+  return CATS.map(cat=>{
+    const sc=cat.qIds.map(id=>qScore(id,ans[id])).filter(s=>s!=null);
+    const avg=sc.length?Math.round(sc.reduce((a,b)=>a+b,0)/sc.length):0;
+    return{...cat,score:avg,level:avg>=70?'high':avg>=40?'mid':'low'};
+  });
+}
+
+// ── Supabase 저장/불러오기 ──────────────────────────────────
+async function saveToDb(result){
+  const sc={};result.categories.forEach(c=>{sc[c.key]=c.score;});
+  const {error}=await db.from('survey_results').upsert({
+    name:result.name,team:result.team||null,
+    autonomous:sc.autonomous,communication:sc.communication,
+    initiative:sc.initiative,feedback:sc.feedback,
+    growth:sc.growth,execution:sc.execution,
+    submitted_at:new Date().toISOString()
+  },{onConflict:'name'});
+  if(error)throw error;
+}
+async function loadFromDb(){
+  const {data,error}=await db.from('survey_results').select('*').order('submitted_at',{ascending:false});
+  if(error)throw error;
+  return(data||[]).map(r=>({
+    name:r.name,team:r.team||'',
+    categories:CATS.map(cat=>({...cat,score:r[cat.key]||0,level:(r[cat.key]||0)>=70?'high':(r[cat.key]||0)>=40?'mid':'low'}))
+  }));
+}
+async function deleteFromDb(name){
+  const {error}=await db.from('survey_results').delete().eq('name',name);
+  if(error)throw error;
+}
+
+// ── 홈 ─────────────────────────────────────────────────────
+async function initHome(){
+  const el=document.getElementById('home-status');
+  try{
+    const rows=await loadFromDb();
+    el.textContent=rows.length?`저장된 결과: ${rows.map(r=>r.name+(r.team?` (${r.team})`:'')).join(', ')}`:'아직 저장된 결과가 없습니다.';
+  }catch(e){el.textContent='DB 연결 확인 중...';}
+}
+
+// ── 설문 ────────────────────────────────────────────────────
+function startSurvey(){
+  const n=document.getElementById('name-input').value.trim();
+  if(!n){document.getElementById('name-input').focus();return;}
+  curName=n;curTeam=document.getElementById('team-input').value.trim();
+  curSec=0;answers={};renderSec();showScreen('survey');
+}
+function secQs(){return ALL.filter(q=>q.s===SECS[curSec].id);}
+function secDone(){return secQs().every(q=>answers[q.id]!=null);}
+function renderSec(){
+  const sec=SECS[curSec];const qs=secQs();
+  const done=Object.keys(answers).length;
+  document.getElementById('sec-title').textContent=sec.title;
+  document.getElementById('sec-prog').textContent=done+' / 50';
+  document.getElementById('prog-fill').style.width=(done/50*100)+'%';
+  document.getElementById('sec-warn').style.display='none';
+  const c=document.getElementById('q-container');c.innerHTML='';
+  const lbls=['전혀\n그렇지\n않다','그렇지\n않다','보통','그렇다','매우\n그렇다'];
+  qs.forEach(q=>{
+    const card=document.createElement('div');card.className='card';
+    card.innerHTML=`<p class="qnum">Q${q.id}</p><p class="qtext">${q.text}</p>`;
+    if(q.type==='l'){
+      const row=document.createElement('div');row.className='likert-row';
+      [1,2,3,4,5].forEach((v,i)=>{
+        const b=document.createElement('button');
+        b.className='lbtn'+(answers[q.id]===v?' sel':'');
+        b.innerHTML=`<div style="font-weight:600;font-size:14px;margin-bottom:3px">${v}</div><div style="font-size:10px;white-space:pre-wrap">${lbls[i]}</div>`;
+        b.onclick=()=>{answers[q.id]=v;renderSec();};
+        row.appendChild(b);
+      });
+      card.appendChild(row);
+    }else{
+      q.opts.forEach(o=>{
+        const b=document.createElement('button');
+        b.className='sopt'+(answers[q.id]===o.l?' sel':'');
+        b.innerHTML=`<span class="sopt-l">${o.l}</span><span>${o.text}</span>`;
+        b.onclick=()=>{answers[q.id]=o.l;renderSec();};
+        card.appendChild(b);
+      });
+    }
+    c.appendChild(card);
+  });
+  document.getElementById('btn-prev').style.display=curSec>0?'inline-block':'none';
+  document.getElementById('btn-next').style.display=curSec<4?'inline-block':'none';
+  document.getElementById('btn-submit').style.display=curSec===4?'inline-block':'none';
+}
+function prevSec(){if(curSec>0){curSec--;renderSec();window.scrollTo(0,0);}}
+function nextSec(){
+  if(!secDone()){document.getElementById('sec-warn').style.display='block';return;}
+  if(curSec<4){curSec++;renderSec();window.scrollTo(0,0);}
+}
+async function submitSurvey(){
+  if(!secDone()){document.getElementById('sec-warn').style.display='block';return;}
+  const cats=computeCats(answers);
+  const result={name:curName,team:curTeam,categories:cats};
+  showResult(result);
+  setBanner('res-banner','info','Supabase에 저장 중...');
+  try{
+    await saveToDb(result);
+    setBanner('res-banner','ok','✓ 저장 완료 — 팀 대시보드에서 확인 가능합니다');
+    hideBanner('res-banner');
+  }catch(e){
+    setBanner('res-banner','err','저장 실패: '+e.message);
+  }
+}
+
+// ── 결과 ────────────────────────────────────────────────────
+function showResult(result){
+  showScreen('result');
+  document.getElementById('res-name').textContent=result.name+' 님의 결과';
+  document.getElementById('res-team').textContent=result.team||'';
+  if(resChart)resChart.destroy();
+  const ctx=document.getElementById('res-radar').getContext('2d');
+  resChart=new Chart(ctx,{type:'radar',data:{
+    labels:result.categories.map(c=>c.label),
+    datasets:[{label:result.name,data:result.categories.map(c=>c.score),borderColor:'#6366F1',backgroundColor:'rgba(99,102,241,0.1)',borderWidth:2,pointBackgroundColor:'#6366F1',pointRadius:4}]
+  },options:{responsive:true,maintainAspectRatio:false,scales:{r:{min:0,max:100,ticks:{stepSize:25,font:{size:10}},pointLabels:{font:{size:12}}}},plugins:{legend:{display:false}}}});
+  const bars=document.getElementById('res-bars');bars.innerHTML='';
+  result.categories.forEach((cat,i)=>{
+    const d=document.createElement('div');d.className='catbar-wrap';
+    d.innerHTML=`<div class="catbar-hd"><span>${cat.label}</span><span style="font-weight:600;font-family:monospace">${cat.score}</span></div><div class="catbar"><div class="catbar-fill" style="width:${cat.score}%;background:${PCOLS[i]}"></div></div>`;
+    bars.appendChild(d);
+  });
+  const interp=document.getElementById('res-interp');interp.innerHTML='';
+  result.categories.forEach(cat=>{
+    const ip=INTERP[cat.key]?.[cat.level];if(!ip)return;
+    const tc=cat.level==='high'?'th':cat.level==='mid'?'tm':'tl';
+    const d=document.createElement('div');d.className='icard';
+    d.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:13px;font-weight:600">${cat.label}</span><span class="tag ${tc}">${ip.tag}</span><span style="margin-left:auto;font-size:12px;color:#888;font-family:monospace">${cat.score}점</span></div><p style="font-size:13px;color:#555;line-height:1.6">${ip.msg}</p>`;
+    interp.appendChild(d);
+  });
+}
+
+// ── 대시보드 ─────────────────────────────────────────────────
+async function showDash(){
+  showScreen('dashboard');
+  setBanner('dash-banner','info','Supabase에서 불러오는 중...');
+  document.getElementById('dash-tabs').innerHTML='';
+  document.getElementById('dash-comp').innerHTML='';
+  document.getElementById('dash-chart-wrap').style.display='none';
+  try{
+    const all=await loadFromDb();
+    hideBanner('dash-banner');
+    renderDash(all);
+  }catch(e){
+    setBanner('dash-banner','err','불러오기 실패: '+e.message);
+  }
+}
+function renderDash(all){
+  const tabs=document.getElementById('dash-tabs');
+  const comp=document.getElementById('dash-comp');
+  const del=document.getElementById('dash-del');
+  if(!all.length){
+    tabs.innerHTML='';comp.innerHTML='<p style="color:#888;font-size:14px;padding:2rem 0;text-align:center">저장된 결과가 없습니다.</p>';del.innerHTML='';
+    if(dashChart){dashChart.destroy();dashChart=null;}return;
+  }
+  document.getElementById('dash-chart-wrap').style.display='block';
+  tabs.innerHTML='';
+  all.forEach((r,i)=>{
+    const b=document.createElement('button');b.className='ptab active';
+    b.innerHTML=`<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${PCOLS[i%PCOLS.length]};margin-right:5px;vertical-align:middle"></span>${r.name}${r.team?' · '+r.team:''}`;
+    tabs.appendChild(b);
+  });
+  if(dashChart)dashChart.destroy();
+  const ctx=document.getElementById('dash-radar').getContext('2d');
+  dashChart=new Chart(ctx,{type:'radar',data:{
+    labels:CATS.map(c=>c.label),
+    datasets:all.map((r,i)=>({label:r.name+(r.team?' · '+r.team:''),data:r.categories.map(c=>c.score),borderColor:PCOLS[i%PCOLS.length],backgroundColor:PCOLS[i%PCOLS.length]+'18',borderWidth:2,pointBackgroundColor:PCOLS[i%PCOLS.length],pointRadius:3}))
+  },options:{responsive:true,maintainAspectRatio:false,scales:{r:{min:0,max:100,ticks:{stepSize:25,font:{size:10}},pointLabels:{font:{size:11}}}},plugins:{legend:{position:'bottom',labels:{font:{size:12},boxWidth:10,padding:14}}}}});
+  comp.innerHTML='<p style="font-size:13px;font-weight:600;margin-bottom:.875rem">항목별 비교</p>';
+  const colW=`140px ${all.map(()=>'1fr').join(' ')}`;
+  const tbl=document.createElement('div');tbl.className='comp-tbl';
+  const hdr=document.createElement('div');hdr.className='comp-hdr';hdr.style.gridTemplateColumns=colW;
+  hdr.innerHTML='<span style="color:#888">카테고리</span>'+all.map((r,i)=>`<span style="color:${PCOLS[i%PCOLS.length]};text-align:center">${r.name}</span>`).join('');
+  tbl.appendChild(hdr);
+  CATS.forEach(cat=>{
+    const row=document.createElement('div');row.className='comp-row';row.style.gridTemplateColumns=colW;
+    const cells=all.map(r=>{
+      const c=r.categories.find(c=>c.key===cat.key);if(!c)return '<span></span>';
+      const tc=c.level==='high'?'th':c.level==='mid'?'tm':'tl';
+      const ip=INTERP[c.key]?.[c.level];
+      return`<div style="text-align:center"><span style="font-weight:600;display:block;font-family:monospace">${c.score}</span><span class="tag ${tc}" style="font-size:10px;margin-top:2px">${ip?.tag||''}</span></div>`;
+    }).join('');
+    row.innerHTML=`<span style="font-size:12px;color:#666">${cat.label}</span>${cells}`;
+    tbl.appendChild(row);
+  });
+  comp.appendChild(tbl);
+  del.innerHTML='<p style="font-size:11px;color:#aaa;margin-bottom:.5rem">결과 삭제</p>';
+  all.forEach(r=>{
+    const b=document.createElement('button');b.className='btn sm';b.style.marginRight='6px';b.textContent=r.name+' 삭제';
+    b.onclick=async()=>{
+      b.disabled=true;b.textContent='삭제 중...';
+      try{await deleteFromDb(r.name);showDash();}
+      catch(e){alert('삭제 실패: '+e.message);b.disabled=false;b.textContent=r.name+' 삭제';}
+    };
+    del.appendChild(b);
+  });
+}
+
+function exportCSV(){
+  const all=[];
+  db.from('survey_results').select('*').order('submitted_at',{ascending:false}).then(({data})=>{
+    if(!data||!data.length){alert('저장된 결과가 없습니다.');return;}
+    const headers=['이름','팀','자율처리능력','보고커뮤니케이션','기획주도성','갈등피드백수용','성장동기','실행패턴','제출일'];
+    const rows=data.map(r=>[r.name,r.team||'',r.autonomous,r.communication,r.initiative,r.feedback,r.growth,r.execution,new Date(r.submitted_at).toLocaleDateString('ko-KR')].join(','));
+    const csv='\uFEFF'+[headers.join(','),...rows].join('\n');
+    const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+    a.download='업무스타일_진단결과_'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+  });
+}
+
+initHome();
+</script>
+</body>
+</html>
